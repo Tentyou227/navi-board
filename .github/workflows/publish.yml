@@ -1,0 +1,47 @@
+name: Publish navi board
+
+# ワールドのナビパネルが読むファイルを GitHub Pages に置く。
+#   weather.txt  3時間ごとに Open-Meteo から作り直す
+#   ad.png       site/ad.png をそのまま公開する（差し替えはこのファイルを上書きしてプッシュ）
+#
+# 取得に失敗したら公開しない。Pages には前回のファイルが残るので、ワールドの表示は古いまま無事。
+
+on:
+  schedule:
+    - cron: '7 */3 * * *'     # 毎時0分は混むので少しずらす
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # 標準ライブラリだけで動くので、ランナー同梱の python3 で足りる
+      - name: Build weather
+        run: python3 scripts/weather.py site/weather.txt
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
